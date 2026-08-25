@@ -1,63 +1,80 @@
-﻿#Persistent
+﻿#Requires AutoHotkey v2.0
 #SingleInstance Force
 
-; Path to the file containing tags (relative to the script location)
-global tagFilePath := A_ScriptDir "\tracking_tags.txt"
+global bridgePath := 'D:\Tools\TimewBridge.exe'
 
-; Remove ToolTip after timer expires
-RemoveToolTip:
-    SetTimer, RemoveToolTip, Off
-    ToolTip
-return
-
-; Get current tracking info and format it nicely
-GetTrackingInfo() {
-    FileDelete, %TEMP%\timew_current.txt
-    RunWait, %comspec% /c wsl -e timew > %TEMP%\timew_current.txt,, Hide
-    FileRead, currentTracking, %TEMP%\timew_current.txt
-    return currentTracking
+RemoveToolTip() {
+    ToolTip()
 }
 
-; Read tags from file or use default
-GetTags() {
-    if FileExist(tagFilePath) {
-        FileRead, tags, %tagFilePath%
-        StringTrimRight, tags, tags, 1  ; Remove any trailing newline
-        if (tags != "") {
-            return tags
+; Completely silent execution via native Win32 API anonymous pipe (0 console flash)
+ExecBridge(args := '') {
+    command := Format('"{1}" {2}', bridgePath, args)
+
+    ; Create standard input/output pipes
+    DllCall("CreatePipe", "Ptr*", &hRead := 0, "Ptr*", &hWrite := 0, "Ptr", 0, "UInt", 0)
+    DllCall("SetHandleInformation", "Ptr", hWrite, "UInt", 1, "UInt", 1)
+
+    ; STARTUPINFO structure
+    is64 := A_PtrSize == 8
+    si := Buffer(is64 ? 104 : 68, 0)
+    NumPut("UInt", is64 ? 104 : 68, si, 0)                  ; cb
+    NumPut("UInt", 0x101, si, is64 ? 60 : 44)               ; dwFlags: STARTF_USESTDHANDLES | STARTF_USESHOWWINDOW
+    NumPut("UShort", 0, si, is64 ? 64 : 48)                 ; wShowWindow: SW_HIDE
+    NumPut("Ptr", hWrite, si, is64 ? 88 : 64)               ; hStdOutput
+    NumPut("Ptr", hWrite, si, is64 ? 96 : 68)               ; hStdError
+
+    ; PROCESS_INFORMATION structure
+    pi := Buffer(is64 ? 24 : 16, 0)
+
+    ; CREATE_NO_WINDOW = 0x08000000
+    if DllCall("CreateProcess", "Ptr", 0, "Str", command, "Ptr", 0, "Ptr", 0, "Int", 1, "UInt", 0x08000000, "Ptr", 0, "Ptr", 0, "Ptr", si, "Ptr", pi) {
+        ; Close the write pipe so ReadFile stops when process ends
+        DllCall("CloseHandle", "Ptr", hWrite)
+
+        buf := Buffer(4096, 0)
+        output := ""
+        bytesRead := 0
+
+        while DllCall("ReadFile", "Ptr", hRead, "Ptr", buf, "UInt", 4096, "UInt*", &bytesRead, "Ptr", 0) && bytesRead {
+            output .= StrGet(buf, bytesRead, "CP0")
         }
+
+        DllCall("CloseHandle", "Ptr", NumGet(pi, 0, "Ptr"))
+        DllCall("CloseHandle", "Ptr", NumGet(pi, is64 ? 8 : 4, "Ptr"))
+    } else {
+        DllCall("CloseHandle", "Ptr", hWrite)
     }
-    return "coding dev"  ; Default tags
+
+    DllCall("CloseHandle", "Ptr", hRead)
+    return Trim(output)
 }
 
-!F17::  ; Alt+F17 - Stop timer
-    Run, %comspec% /c wsl -e timew stop,, Hide
-    Sleep, 500
-    ; Show what was stopped
-    FileDelete, %TEMP%\timew_summary.txt
-    RunWait, %comspec% /c wsl -e timew summary :ids :day > %TEMP%\timew_summary.txt,, Hide
-    FileRead, summary, %TEMP%\timew_summary.txt
-    ToolTip, Stopped tracking time`n%summary%
-    SetTimer, RemoveToolTip, 3000
-return
+; ------------------------------------------------------------------------------
+; Hotkeys
+; ------------------------------------------------------------------------------
 
-^F19::  ; Ctrl+F19 - Continue last timer
-    Run, %comspec% /c wsl -e timew continue,, Hide
-    Sleep, 500
-    ; Get what we're now tracking
-    tracking := GetTrackingInfo()
-    RegExMatch(tracking, "Tracking (.+)", trackingWhat)
-    if (trackingWhat1 != "") {
-        ToolTip, Resumed tracking: %trackingWhat1%`n%tracking%
+; Alt+F17 - Stop tracking
+!F17:: {
+    result := ExecBridge('stop')
+    ToolTip('Stopped Tracking`n' . result)
+    SetTimer(RemoveToolTip, -3000)
+}
+
+; Ctrl+F19 - Continue tracking
+^F19:: {
+    result := ExecBridge('continue')
+    if RegExMatch(result, 'Tracking (.+)', &trackingWhat) {
+        ToolTip('Resumed: ' . trackingWhat[1] . '`n`n' . result)
     } else {
-        ToolTip, Resumed previous tracking`n%tracking%
+        ToolTip(result)
     }
-    SetTimer, RemoveToolTip, 3000
-return
+    SetTimer(RemoveToolTip, -3000)
+}
 
-
-^F20::  ; Ctrl+F20 - Show status
-    tracking := GetTrackingInfo()
-    ToolTip, %tracking%
-    SetTimer, RemoveToolTip, 5000
-return
+; Ctrl+F20 - Display current status
+^F20:: {
+    status := ExecBridge('status')
+    ToolTip(status)
+    SetTimer(RemoveToolTip, -4000)
+}
