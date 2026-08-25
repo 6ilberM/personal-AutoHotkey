@@ -54,11 +54,20 @@ ExecBridge(args := '') {
 ; Hotkeys
 ; ------------------------------------------------------------------------------
 
-; Alt+F17 - Stop tracking
-!F17:: {
-    result := ExecBridge('stop')
-    ToolTip('Stopped Tracking`n' . result)
-    SetTimer(RemoveToolTip, -3000)
+; Ctrl+F18 - Command Pipe (Displays C#-processed tag sets) //start stop or continue
+^+F18:: {
+    ; Fetch today's unique tag combinations directly from C#
+    todayTags := ExecBridge('today_tags_utility')
+
+    promptMsg := "Today's Logged Tag Sets:`n" . todayTags . "`n`nType command (e.g. 'start code dev', 'continue', 'stop'):"
+    ib := InputBox(promptMsg, "Timew Direct Pipe", "w400 h280")
+
+    if (ib.Result != "OK" || Trim(ib.Value) == "")
+        return
+
+    result := ExecBridge(Trim(ib.Value))
+    ToolTip('Output:`n' . result)
+    SetTimer(RemoveToolTip, -4000)
 }
 
 ; Ctrl+F19 - Continue tracking
@@ -69,6 +78,13 @@ ExecBridge(args := '') {
     } else {
         ToolTip(result)
     }
+    SetTimer(RemoveToolTip, -3000)
+}
+
+; Alt+F17 - Stop tracking
+!F17:: {
+    result := ExecBridge('stop')
+    ToolTip('Stopped Tracking`n' . result)
     SetTimer(RemoveToolTip, -3000)
 }
 
