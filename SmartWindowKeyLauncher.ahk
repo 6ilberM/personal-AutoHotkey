@@ -1,6 +1,11 @@
 ﻿#Persistent
 #NoEnv
 #SingleInstance Force
+SetTitleMatchMode, 2
+
+global zenExe := "C:\ProgramFiles\ZenBrowser\zen.exe"
+global codecksURL := "https://6ilberm.codecks.io/"
+
 
 ProcessExist(ProcessName) {
     Process, Exist, %ProcessName%
@@ -39,21 +44,20 @@ SmartLaunch(windowTitle, exePath, args := "") {
     }
 return
 
-#2::  ; Win+3 - Codecks (better detection)
-    WinGet, activeProcess, ProcessName, A
-    if (activeProcess = "chrome.exe") {
-        Send #3
-    } else {
-        ; Try to find Codecks-specific window first
-        WinActivate, Codecks ahk_exe chrome.exe
-        if ErrorLevel {
-            ; Fallback to launching the app
-            Run, "C:\Program Files (x86)\Google\Chrome\Application\chrome_proxy.exe" --profile-directory=Default --app-id=meldmicckmmgjdjkggleklmejbbedoae, C:\Program Files (x86)\Google\Chrome\Application
+#2:: 
+    codecksHwnd := WinExist("Codecks ahk_exe zen.exe")
+    if (codecksHwnd) {
+        if WinActive("ahk_id " codecksHwnd) {
+            WinMinimize, ahk_id %codecksHwnd%
+        } else {
+            WinActivate, ahk_id %codecksHwnd%
         }
+    } else {
+        Run, "%ZenExe%" "%CodecksUrl%"
     }
 return
 
-#3::  ; Win+4 - Rider (with fallback)
+#3::  ; Win+3 - Rider (with fallback)
     WinGet, activeProcess, ProcessName, A
     if (activeProcess = "rider64.exe") {
         Send #4
@@ -62,13 +66,13 @@ return
     }
 return
 
-#F1::  ; Win+5 - Unity (with fallback)
-    WinGet, activeProcess, ProcessName, A
-    if (activeProcess = "Unity.exe") {
-        WinMinimize, ahk_exe Unity.exe
-    } else if (ProcessExist("Unity.exe")) {
-        WinActivate, ahk_exe Unity.exe
-    } else {
-        Send #5
-    }
-return
+; #F1::  ; Win+5 - Unity (with fallback)
+;     WinGet, activeProcess, ProcessName, A
+;     if (activeProcess = "Unity.exe") {
+;         WinMinimize, ahk_exe Unity.exe
+;     } else if (ProcessExist("Unity.exe")) {
+;         WinActivate, ahk_exe Unity.exe
+;     } else {
+;         Send #5
+;     }
+; return
