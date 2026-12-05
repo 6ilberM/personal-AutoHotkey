@@ -6,7 +6,6 @@ SetTitleMatchMode, 2
 global zenExe := "C:\ProgramFiles\ZenBrowser\zen.exe"
 global codecksURL := "https://6ilberm.codecks.io/"
 
-
 ProcessExist(ProcessName) {
     Process, Exist, %ProcessName%
     return ErrorLevel
@@ -44,7 +43,7 @@ SmartLaunch(windowTitle, exePath, args := "") {
     }
 return
 
-#2:: 
+#2::
     codecksHwnd := WinExist("Codecks ahk_exe zen.exe")
     if (codecksHwnd) {
         if WinActive("ahk_id " codecksHwnd) {
