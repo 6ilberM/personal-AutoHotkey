@@ -2,58 +2,82 @@
 #SingleInstance Force
 
 SetTitleMatchMode 2
-DetectHiddenWindows True
 
-zenExe := "C:\Program Files\Zen Browser\zen.exe"
+zenExe := "C:\ProgramFiles\ZenBrowser\zen.exe"
 codecksURL := "https://6ilberm.codecks.io/"
 
-SmartLaunch(windowTitle, exePath, args := "") {
-    if WinExist(windowTitle) {
-        WinActivate
-    } else {
-        Run(args != "" ? '"' exePath '" ' args : '"' exePath '"')
+; --- Hotkeys ---
+
+; Win+O - Obsidian
+#o::ToggleApp("Obsidian.exe", "C:\Program Files\Obsidian\Obsidian.exe")
+
+; Win+1 - Fork
+#1::ToggleApp("Fork.exe", "C:\Users\" . A_UserName . "\AppData\Local\Fork\current\Fork.exe")
+
+; Win+2 - Codecks in Zen Browser (dedicated title-based toggle)
+#2::ToggleZenCodecks()
+
+; Win+3 - Rider
+#3::ToggleApp("rider64.exe", "C:\Users\" . A_UserName . "\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\JetBrains Toolbox\Rider Release.lnk")
+
+
+; --- Dedicated Zen/Codecks Handler ---
+
+ToggleZenCodecks()
+{
+    winTitle := "Codecks ahk_exe zen.exe"
+    if WinExist(winTitle)
+    {
+        if WinActive(winTitle)
+            WinMinimize(winTitle)
+        else
+            WinActivate(winTitle)
+    }
+    else
+    {
+        try
+            Run('"' . zenExe . '" "' . codecksURL . '"')
+        catch
+            MsgBox("Error: Could not launch Zen Browser at " . zenExe)
     }
 }
 
-#o:: SmartActivate("ahk_exe Obsidian.exe", "C:\Program Files\Obsidian\Obsidian.exe")
+; --- Real-Window App Handler (Obsidian, Fork, Rider) ---
 
-#1:: { ; Win+1 - Fork (with fallback)
-    try {
-        activeProcess := WinGetProcessName("A")
-    } catch {
-        activeProcess := ""
-    }
-
-    if (activeProcess = "Fork.exe") {
-        Send("#2")
-    } else {
-        SmartLaunch("ahk_exe Fork.exe", "C:\Users\maste\AppData\Local\Fork\current\Fork.exe")
-    }
-}
-
-#2:: { ; Win+2 - Toggle Codecks in Zen Browser
-    codecksHwnd := WinExist("Codecks ahk_exe zen.exe")
-    if (codecksHwnd) {
-        if WinActive("ahk_id " codecksHwnd) {
-            WinMinimize("ahk_id " codecksHwnd)
-        } else {
-            WinActivate("ahk_id " codecksHwnd)
+ToggleApp(exeName, targetPath)
+{
+    hwnd := GetMainAppWindow(exeName)
+    if (hwnd)
+    {
+        if WinActive("ahk_id " hwnd)
+            WinMinimize("ahk_id " hwnd)
+        else
+        {
+            if (WinGetMinMax("ahk_id " hwnd) = -1) ; -1 means minimized
+                WinRestore("ahk_id " hwnd)
+            WinActivate("ahk_id " hwnd)
         }
-    } else {
-        Run('"' zenExe '" "' codecksURL '"')
+    }
+    else if (targetPath != "")
+    {
+        try
+            Run(targetPath)
+        catch
+            MsgBox("Error: Could not launch " . targetPath)
     }
 }
 
-#3:: { ; Win+3 - Rider (with fallback)
-    try {
-        activeProcess := WinGetProcessName("A")
-    } catch {
-        activeProcess := ""
-    }
+GetMainAppWindow(exeName)
+{
+    for id in WinGetList("ahk_exe " exeName)
+    {
+        style := WinGetStyle("ahk_id " id)
+        exStyle := WinGetExStyle("ahk_id " id)
+        title := WinGetTitle("ahk_id " id)
 
-    if (activeProcess = "rider64.exe") {
-        Send("#4")
-    } else {
-        SmartLaunch("ahk_exe rider64.exe", "C:\Users\maste\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\JetBrains Toolbox\Rider Release.lnk")
+        ; Must be visible (0x10000000), NOT a background tool window (0x80), and have a title
+        if ((style & 0x10000000) && !(exStyle & 0x80) && title != "")
+            return id
     }
+    return 0
 }
