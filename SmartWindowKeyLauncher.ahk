@@ -25,15 +25,6 @@ SmartLaunch(windowTitle, exePath, args := "") {
     }
 }
 
-;#1::  ; Win+1 - Obsidian (with fallback)
-;    WinGet, activeProcess, ProcessName, A
-;    if (activeProcess = "Obsidian.exe") {
-;        Send #1
-;    } else {
-;        SmartLaunch("ahk_exe Obsidian.exe", "C:\Program Files\Obsidian\Obsidian.exe")
-;    }
-;return
-
 #1::  ; Win+2 - Fork (with fallback)
     WinGet, activeProcess, ProcessName, A
     if (activeProcess = "Fork.exe") {
@@ -64,14 +55,3 @@ return
         SmartLaunch("ahk_exe rider64.exe", "C:\Users\maste\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\JetBrains Toolbox\Rider Release.lnk")
     }
 return
-
-; #F1::  ; Win+5 - Unity (with fallback)
-;     WinGet, activeProcess, ProcessName, A
-;     if (activeProcess = "Unity.exe") {
-;         WinMinimize, ahk_exe Unity.exe
-;     } else if (ProcessExist("Unity.exe")) {
-;         WinActivate, ahk_exe Unity.exe
-;     } else {
-;         Send #5
-;     }
-; return

@@ -1,44 +1,59 @@
 ﻿#Requires AutoHotkey v2.0
 #SingleInstance Force
 
+SetTitleMatchMode 2
 DetectHiddenWindows True
 
-#o::SmartActivate("ahk_exe Obsidian.exe", "C:\Program Files\Obsidian\Obsidian.exe")
+zenExe := "C:\Program Files\Zen Browser\zen.exe"
+codecksURL := "https://6ilberm.codecks.io/"
 
-; Use "Codecks" in the title to differentiate from regular Chrome windows
-#2::SmartActivate("Codecks ahk_exe chrome.exe", 'C:\Program Files (x86)\Google\Chrome\Application\chrome_proxy.exe --profile-directory=Default --app-id=meldmicckmmgjdjkggleklmejbbedoae')
-
-; Unity: If active, we minimize (hiding). If not, we activate.
-#F1::
-{
-    if WinActive("ahk_exe Unity.exe")
-        WinMinimize("ahk_exe Unity.exe")
-    else
-        SmartActivate("ahk_exe Unity.exe", "") ; Path empty as Unity is usually launched via Hub
+SmartLaunch(windowTitle, exePath, args := "") {
+    if WinExist(windowTitle) {
+        WinActivate
+    } else {
+        Run(args != "" ? '"' exePath '" ' args : '"' exePath '"')
+    }
 }
 
-; Fork
-#1::SmartActivate("ahk_exe Fork.exe", "C:\Users\" . A_UserName . "\AppData\Local\Fork\current\Fork.exe")
-SmartActivate(winTitle, targetPath)
-    {
-    if WinExist(winTitle)
-        {
-        if WinActive(winTitle)
-            {
-            WinMinimize(winTitle)
-            return
-        }
-        WinActivate(winTitle)
+#o:: SmartActivate("ahk_exe Obsidian.exe", "C:\Program Files\Obsidian\Obsidian.exe")
+
+#1:: { ; Win+1 - Fork (with fallback)
+    try {
+        activeProcess := WinGetProcessName("A")
+    } catch {
+        activeProcess := ""
     }
-    else
-    {
-        try
-        {
-            Run(targetPath)
+
+    if (activeProcess = "Fork.exe") {
+        Send("#2")
+    } else {
+        SmartLaunch("ahk_exe Fork.exe", "C:\Users\maste\AppData\Local\Fork\current\Fork.exe")
+    }
+}
+
+#2:: { ; Win+2 - Toggle Codecks in Zen Browser
+    codecksHwnd := WinExist("Codecks ahk_exe zen.exe")
+    if (codecksHwnd) {
+        if WinActive("ahk_id " codecksHwnd) {
+            WinMinimize("ahk_id " codecksHwnd)
+        } else {
+            WinActivate("ahk_id " codecksHwnd)
         }
-        catch
-        {
-            MsgBox("Error: Could not launch " . targetPath)
-        }
+    } else {
+        Run('"' zenExe '" "' codecksURL '"')
+    }
+}
+
+#3:: { ; Win+3 - Rider (with fallback)
+    try {
+        activeProcess := WinGetProcessName("A")
+    } catch {
+        activeProcess := ""
+    }
+
+    if (activeProcess = "rider64.exe") {
+        Send("#4")
+    } else {
+        SmartLaunch("ahk_exe rider64.exe", "C:\Users\maste\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\JetBrains Toolbox\Rider Release.lnk")
     }
 }
